@@ -1,5 +1,13 @@
 const std = @import("std");
 
+const rbxl_signature = [_]u8 {
+    '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
+    0x89, 0xFF,
+    0x0D, 0x0A,
+    0x1A,
+    0x0A
+};
+
 fn display_help() void {
     const help_msg =
         \\Usage
@@ -14,19 +22,32 @@ pub fn main(init: std.process.Init) !void {
     _ = args_it.next();
 
     const filepath = args_it.next() orelse {
-        std.debug.print("ERROR: no arguments provided.\n", .{});
+        std.debug.print("[ERROR] no arguments provided.\n", .{});
         display_help();
         std.process.exit(1);
         return;
     };
 
+    std.debug.print("[INFO] Attempting to open {s}\n", .{filepath});
     const io = std.Io.Threaded.global_single_threaded.io();
     const file = std.Io.Dir.cwd().openFile(io, filepath, .{ .mode = .read_only }) catch |err| {
-        std.debug.print("ERROR: could not open file {s}\n", .{filepath});
+        std.debug.print("[ERROR] Could not open file {s}\n", .{filepath});
         return err;
     };
     defer file.close(io);
 
+    var signature_buf: [rbxl_signature.len]u8 = undefined;
+    _ = file.reader(io, &signature_buf);
+
+    for (signature_buf) |byte| {
+        std.debug.print("{X}\n", .{byte});
+    }
+
+    if (! std.mem.eql(u8, &rbxl_signature, &signature_buf)) {
+        std.debug.print("[ERROR] Invalid signature from the file {s}\n", .{filepath});
+        std.process.exit(1);
+        return;
+    }
+
     std.debug.print("Hello World.\n", .{});
-    std.debug.print("filepath: {s}\n", .{filepath});
 }
