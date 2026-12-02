@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -18,7 +19,10 @@ fn display_help() void {
 }
 
 pub fn main(init: std.process.Init) !void {
-    var args_it = init.minimal.args.iterate();
+    var args_it = if (comptime builtin.os.tag == .windows)
+        try init.minimal.args.iterateAllocator(std.heap.page_allocator)
+    else
+        init.minimal.args.iterate();
     _ = args_it.next();
 
     const filepath = args_it.next() orelse {
