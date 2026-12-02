@@ -20,6 +20,13 @@ pub fn main(init: std.process.Init) !void {
         return;
     };
 
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const file = std.Io.Dir.cwd().openFile(io, filepath, .{ .mode = .read_only }) catch |err| {
+        std.debug.print("ERROR: could not open file {s}\n", .{filepath});
+        return err;
+    };
+    defer file.close(io);
+
     std.debug.print("Hello World.\n", .{});
     std.debug.print("filepath: {s}\n", .{filepath});
 }
