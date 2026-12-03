@@ -40,21 +40,23 @@ pub fn main(init: std.process.Init) !void {
     };
     defer file.close(io);
 
-    var signature_buf: [rbxl_signature.len]u8 = undefined;
-    var rbxl_reader = file.reader(io, &signature_buf);
+    var rbxl_buf: [4096]u8 = undefined;
+    var rbxl_reader = file.reader(io, &rbxl_buf);
 
-    const contents = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, signature_buf.len);
+    const contents = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, rbxl_signature.len);
     defer std.heap.page_allocator.free(contents);
-
-    for (contents) |byte| {
-        std.debug.print("{x}\n", .{byte});
-    }
 
     if (! std.mem.eql(u8, &rbxl_signature, contents)) {
         std.debug.print("[ERROR] Invalid signature from the file {s}\n", .{filepath});
         std.process.exit(1);
         return;
     }
+
+    std.debug.print("[INFO] rbxl found and valid ", .{});
+    for (contents) |byte| {
+        std.debug.print("0x{X:02} ", .{byte});
+    }
+    std.debug.print("\n", .{});
 
     std.debug.print("Hello World.\n", .{});
 }
