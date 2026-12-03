@@ -41,13 +41,16 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
 
     var signature_buf: [rbxl_signature.len]u8 = undefined;
-    _ = file.reader(io, &signature_buf);
+    var rbxl_reader = file.reader(io, &signature_buf);
 
-    for (signature_buf) |byte| {
-        std.debug.print("{X}\n", .{byte});
+    const contents = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, signature_buf.len);
+    defer std.heap.page_allocator.free(contents);
+
+    for (contents) |byte| {
+        std.debug.print("{x}\n", .{byte});
     }
 
-    if (! std.mem.eql(u8, &rbxl_signature, &signature_buf)) {
+    if (! std.mem.eql(u8, &rbxl_signature, contents)) {
         std.debug.print("[ERROR] Invalid signature from the file {s}\n", .{filepath});
         std.process.exit(1);
         return;
