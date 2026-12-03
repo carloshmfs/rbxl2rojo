@@ -7,6 +7,14 @@ const Header = struct {
     reserved: [8]u8,
 };
 
+const Chunk = struct {
+    signature: [4]u8,
+    compressed_length: u32,
+    uncompressed_length: u32,
+    reserved: [4]u8,
+    // payload: []u8,
+};
+
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
     0x89, 0xFF,
@@ -86,4 +94,21 @@ pub fn main(init: std.process.Init) !void {
     };
 
     std.debug.print("[INFO] class_count: {d} - instance_count: {d}\n", .{ header.class_count, header.instance_count });
+
+    const chunk_buf = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, @sizeOf(Chunk));
+    defer std.heap.page_allocator.free(chunk_buf);
+
+    const chunk = Chunk {
+        .signature = chunk_buf.ptr[0..4].*,
+        .compressed_length = std.mem.readInt(u32, chunk_buf[4..8], .little),
+        .uncompressed_length = std.mem.readInt(u32, chunk_buf[8..12], .little),
+        .reserved = chunk_buf[12..16].*,
+    };
+
+    std.debug.print("[INFO] First chunk signature: ", .{});
+    for (chunk.signature) |byte| {
+        std.debug.print("0x{X:02} ", .{ byte });
+    }
+    std.debug.print("\n", .{});
+    std.debug.print("[INFO] First chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{ chunk.compressed_length, chunk.uncompressed_length });
 }
