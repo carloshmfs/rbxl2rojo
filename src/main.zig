@@ -1,6 +1,12 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
+const Header = struct {
+    class_count: u32,
+    instance_count: u32,
+    reserved: [8]u8,
+};
+
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
     0x89, 0xFF,
@@ -69,4 +75,15 @@ pub fn main(init: std.process.Init) !void {
       std.process.exit(1);
     }
     std.debug.print("[INFO] Version: {X}\n", .{version});
+
+    const header_buf = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, @sizeOf(Header));
+    defer std.heap.page_allocator.free(header_buf);
+
+    const header = Header {
+        .class_count = std.mem.readInt(u32, header_buf.ptr[0..4], .little),
+        .instance_count = std.mem.readInt(u32, header_buf.ptr[4..8], .little),
+        .reserved = header_buf.ptr[8..16].*,
+    };
+
+    std.debug.print("[INFO] class_count: {d} - instance_count: {d}\n", .{ header.class_count, header.instance_count });
 }
