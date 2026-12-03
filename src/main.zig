@@ -58,5 +58,15 @@ pub fn main(init: std.process.Init) !void {
     }
     std.debug.print("\n", .{});
 
-    std.debug.print("Hello World.\n", .{});
+    const version_buf = try rbxl_reader.interface.readAlloc(std.heap.page_allocator, 2);
+    defer std.heap.page_allocator.free(version_buf);
+
+    const version: u16 = std.mem.readInt(u16, @ptrCast(version_buf.ptr), .little);
+
+    const allowed_version: u16 = 0;
+    if (version != allowed_version) {
+      std.debug.print("[ERROR] Invalid version: {X}\n", .{version});
+      std.process.exit(1);
+    }
+    std.debug.print("[INFO] Version: {X}\n", .{version});
 }
