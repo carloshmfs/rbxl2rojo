@@ -27,6 +27,28 @@ pub const RbxlError = error {
     InvalidVersion,
 };
 
+pub const ChunkIterator = struct {
+    file_reader: *std.Io.File.Reader,
+    allocator: std.mem.Allocator,
+
+    pub fn init(file_reader: *std.Io.File.Reader, allocator: std.mem.Allocator) ChunkIterator {
+        return .{
+            .file_reader = file_reader,
+            .allocator = allocator,
+        };
+    }
+
+    pub fn next(self: *ChunkIterator) !Chunk {
+        _ = self;
+        return .{
+            .uncompressed_length = undefined,
+            .compressed_length = undefined,
+            .signature = undefined,
+            .reserved = undefined,
+        };
+    }
+};
+
 pub const RbxlReader = struct {
     file_reader: *std.Io.File.Reader,
     allocator: std.mem.Allocator,
@@ -60,17 +82,17 @@ pub const RbxlReader = struct {
         };
     }
 
-    fn read_first_chunk(self: *RbxlReader) !Chunk {
-        const chunk_buf = try self.file_reader.interface.readAlloc(self.allocator, @sizeOf(Chunk));
-        defer self.allocator.free(chunk_buf);
-
-        return .{
-            .signature = chunk_buf.ptr[0..4].*,
-            .compressed_length = std.mem.readInt(u32, chunk_buf[4..8], .little),
-            .uncompressed_length = std.mem.readInt(u32, chunk_buf[8..12], .little),
-            .reserved = chunk_buf[12..16].*,
-        };
-    }
+    // fn read_first_chunk(self: *RbxlReader) !Chunk {
+    //     const chunk_buf = try self.file_reader.interface.readAlloc(self.allocator, @sizeOf(Chunk));
+    //     defer self.allocator.free(chunk_buf);
+    //
+    //     return .{
+    //         .signature = chunk_buf.ptr[0..4].*,
+    //         .compressed_length = std.mem.readInt(u32, chunk_buf[4..8], .little),
+    //         .uncompressed_length = std.mem.readInt(u32, chunk_buf[8..12], .little),
+    //         .reserved = chunk_buf[12..16].*,
+    //     };
+    // }
 
     pub fn init(file_reader: *std.Io.File.Reader, allocator: std.mem.Allocator) RbxlReader {
         return .{
@@ -102,16 +124,21 @@ pub const RbxlReader = struct {
             self.header.instance_count,
         });
 
-        self.first_chunk = try read_first_chunk(self);
-
-        std.debug.print("[INFO] First chunk signature: ", .{});
-        for (self.first_chunk.signature) |byte| {
-            std.debug.print("0x{X:02} ", .{ byte });
+        var chunk_it = ChunkIterator.init(self.file_reader, self.allocator);
+        while (chunk_it.next()) |chunk| {
+            _ = chunk;
         }
-        std.debug.print("\n", .{});
-        std.debug.print("[INFO] First chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
-            self.first_chunk.compressed_length,
-            self.first_chunk.uncompressed_length
-        });
+
+        // self.first_chunk = try read_first_chunk(self);
+        //
+        // std.debug.print("[INFO] First chunk signature: ", .{});
+        // for (self.first_chunk.signature) |byte| {
+        //     std.debug.print("0x{X:02} ", .{ byte });
+        // }
+        // std.debug.print("\n", .{});
+        // std.debug.print("[INFO] First chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
+        //     self.first_chunk.compressed_length,
+        //     self.first_chunk.uncompressed_length
+        // });
     }
 };
