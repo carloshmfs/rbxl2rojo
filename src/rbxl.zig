@@ -49,6 +49,17 @@ pub const Chunk = struct {
         allocator.free(self.payload);
     }
 
+    fn sig_to_str(signature: ChunkSignature) []const u8 {
+        return switch (signature) {
+            ChunkSignature.META => "Metadata",
+            ChunkSignature.SSTR => "SharedStrings",
+            ChunkSignature.INST => "Istances",
+            ChunkSignature.PROP => "Properties",
+            ChunkSignature.PRNT => "Parent",
+            ChunkSignature.END => "End",
+        };
+    }
+
     fn hexdump_payload(self: *const Chunk) void {
         for (self.payload, 0..) |byte, i| {
             std.debug.print("0x{X:02} ", .{ byte });
@@ -61,7 +72,8 @@ pub const Chunk = struct {
     }
 
     pub fn dump(self: *const Chunk) void {
-        std.debug.print("[INFO] chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
+        std.debug.print("[INFO] CHUNK TYPE: {s} - size: compressed_length: {d} bytes - uncompressed_length: {d} bytes\n", .{
+            sig_to_str(self.type),
             self.header.compressed_length,
             self.header.uncompressed_length,
         });
