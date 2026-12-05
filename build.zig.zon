@@ -2,7 +2,7 @@
     .name = .rbxl2rojo,
     .version = "0.0.1",
     .fingerprint = 0x1160f95e1f3a5de4, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
 
     .dependencies = .{
         .lz4 = .{
