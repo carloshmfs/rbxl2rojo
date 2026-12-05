@@ -8,6 +8,14 @@ const rbxl_signature = [_]u8 {
     0x0A
 };
 
+const end_chunk_signature = [4]u8 {
+    0x45, 0x4E, 0x44, 0x00
+};
+
+const end_chunk_payload = [_]u8 {
+    '<', '/', 'r', 'o', 'b', 'l', 'o', 'x', '>',
+};
+
 pub const Header = struct {
     class_count: u32,
     instance_count: u32,
@@ -45,8 +53,7 @@ pub const Chunk = struct {
     }
 
     pub fn dump(self: *const Chunk) void {
-        std.debug.print("\n", .{});
-        std.debug.print("[INFO] First chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
+        std.debug.print("[INFO] chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
             self.header.compressed_length,
             self.header.uncompressed_length,
         });
@@ -65,22 +72,22 @@ pub const ChunkIter = struct {
     }
 
     pub fn next(self: *ChunkIter) !?Chunk {
-        const chunk_header_size = 16;
-        const chunk_header_buf = try self.file_reader.interface.readAlloc(self.allocator, chunk_header_size);
-        defer self.allocator.free(chunk_header_buf);
+        const header_size = 16;
+        const header_buf = try self.file_reader.interface.readAlloc(self.allocator, header_size);
+        defer self.allocator.free(header_buf);
 
-        const compressed_length = std.mem.readInt(u32, chunk_header_buf[4..8], .little);
-        const uncompressed_length = std.mem.readInt(u32, chunk_header_buf[8..12], .little);
+        const compressed_length = std.mem.readInt(u32, header_buf[4..8], .little);
+        const uncompressed_length = std.mem.readInt(u32, header_buf[8..12], .little);
 
         const payload_length = if (compressed_length == 0) uncompressed_length else compressed_length;
         const payload_buf = try self.file_reader.interface.readAlloc(self.allocator, payload_length);
 
         return .{
             .header = .{
-                .signature = chunk_header_buf.ptr[0..4].*,
+                .signature = header_buf.ptr[0..4].*,
                 .compressed_length = compressed_length,
                 .uncompressed_length = uncompressed_length,
-                .reserved = chunk_header_buf[12..16].*,
+                .reserved = header_buf[12..16].*,
             },
             .payload = payload_buf,
         };
@@ -151,9 +158,13 @@ pub const RbxlReader = struct {
         });
 
         var chunk_it = ChunkIter.init(self.file_reader, self.allocator);
-        if (try chunk_it.next()) |chunk| {
+        while (try chunk_it.next()) |chunk| {
             chunk.dump();
             defer chunk.deinit(self.allocator);
+
+            if (std.mem.eql(u8, &end_chunk_signature, &chunk.header.signature) and std.mem.eql(u8, &end_chunk_payload, chunk.payload)) {
+                break;
+            }
         }
     }
 };
