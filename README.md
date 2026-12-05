@@ -1,5 +1,5 @@
 ### Requirements
-* zig 0.16.0
+* zig 0.17.0
 
 ### Building
 ```sh
