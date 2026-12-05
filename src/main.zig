@@ -50,6 +50,9 @@ pub fn main(init: std.process.Init) !void {
             error.InvalidVersion => {
                 std.debug.print("[ERROR] Invalid version\n", .{});
             },
+            error.UnknownChunkSignature => {
+                std.debug.print("[ERROR] Unknown chunk signature found\n", .{});
+            },
             else => {
                 std.debug.print("[ERROR] Unknown error occurred\n", .{});
             },

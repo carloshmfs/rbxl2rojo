@@ -8,12 +8,17 @@ const rbxl_signature = [_]u8 {
     0x0A
 };
 
-const end_chunk_signature = [4]u8 {
-    0x45, 0x4E, 0x44, 0x00
-};
-
 const end_chunk_payload = [_]u8 {
     '<', '/', 'r', 'o', 'b', 'l', 'o', 'x', '>',
+};
+
+const ChunkSignature = enum {
+    META,
+    SSTR,
+    INST,
+    PROP,
+    PRNT,
+    END,
 };
 
 pub const Header = struct {
@@ -25,9 +30,12 @@ pub const Header = struct {
 pub const RbxlError = error {
     InvalidSignature,
     InvalidVersion,
+    UnknownChunkSignature,
 };
 
 pub const Chunk = struct {
+    type: ChunkSignature,
+
     header: struct {
         signature: [4]u8,
         compressed_length: u32,
@@ -64,6 +72,31 @@ pub const ChunkIter = struct {
     file_reader: *std.Io.File.Reader,
     allocator: std.mem.Allocator,
 
+    fn get_type(signature: [4]u8) !ChunkSignature {
+        const meta_sig = [_]u8 { 0x4D, 0x45, 0x54, 0x41, };
+        const ssr_sig = [_]u8 { 0x53, 0x53, 0x54, 0x52, };
+        const inst_sig = [_]u8 { 0x49, 0x4E, 0x53, 0x54, };
+        const prop_sig = [_]u8 { 0x50, 0x52, 0x4F, 0x50, };
+        const prnt_sig = [_]u8 { 0x50, 0x52, 0x4E, 0x54, };
+        const end_sig = [_]u8 { 0x45, 0x4E, 0x44, 0x00, };
+
+        if (std.mem.eql(u8, &signature, &meta_sig)) {
+            return ChunkSignature.META;
+        } else if (std.mem.eql(u8, &signature, &ssr_sig)) {
+            return ChunkSignature.SSTR;
+        } else if (std.mem.eql(u8, &signature, &inst_sig)) {
+            return ChunkSignature.INST;
+        } else if (std.mem.eql(u8, &signature, &prop_sig)) {
+            return ChunkSignature.PROP;
+        } else if (std.mem.eql(u8, &signature, &prnt_sig)) {
+            return ChunkSignature.PRNT;
+        } else if (std.mem.eql(u8, &signature, &end_sig)) {
+            return ChunkSignature.END;
+        } else {
+           return RbxlError.UnknownChunkSignature;
+        }
+    }
+
     pub fn init(file_reader: *std.Io.File.Reader, allocator: std.mem.Allocator) ChunkIter {
         return .{
             .file_reader = file_reader,
@@ -76,6 +109,9 @@ pub const ChunkIter = struct {
         const header_buf = try self.file_reader.interface.readAlloc(self.allocator, header_size);
         defer self.allocator.free(header_buf);
 
+        const signature = header_buf.ptr[0..4].*;
+        const chunk_type = try get_type(signature);
+
         const compressed_length = std.mem.readInt(u32, header_buf[4..8], .little);
         const uncompressed_length = std.mem.readInt(u32, header_buf[8..12], .little);
 
@@ -83,8 +119,9 @@ pub const ChunkIter = struct {
         const payload_buf = try self.file_reader.interface.readAlloc(self.allocator, payload_length);
 
         return .{
+            .type = chunk_type,
             .header = .{
-                .signature = header_buf.ptr[0..4].*,
+                .signature = signature,
                 .compressed_length = compressed_length,
                 .uncompressed_length = uncompressed_length,
                 .reserved = header_buf[12..16].*,
@@ -162,7 +199,7 @@ pub const RbxlReader = struct {
             chunk.dump();
             defer chunk.deinit(self.allocator);
 
-            if (std.mem.eql(u8, &end_chunk_signature, &chunk.header.signature) and std.mem.eql(u8, &end_chunk_payload, chunk.payload)) {
+            if (chunk.type == ChunkSignature.END) {
                 break;
             }
         }
