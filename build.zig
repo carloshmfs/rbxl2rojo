@@ -13,6 +13,12 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
+    const lz4_dep = b.dependency("lz4", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    exe.root_module.addImport("lz4", lz4_dep.module("lz4"));
+
     b.installArtifact(exe);
 
     const run_step = b.step("run", "Run the app");

@@ -5,6 +5,10 @@
     .minimum_zig_version = "0.16.0",
 
     .dependencies = .{
+        .lz4 = .{
+            .url = "https://github.com/muhammad-fiaz/lz4.zig/archive/refs/tags/0.0.1.tar.gz",
+            .hash = "lz4-0.0.1-B468KrT8AgCwJGzjlkSve6tTQ6AEobcV6P1FdkFN9NAa",
+        },
     },
 
     .paths = .{
