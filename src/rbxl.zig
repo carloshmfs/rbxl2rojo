@@ -20,17 +20,35 @@ pub const RbxlError = error {
 };
 
 pub const Chunk = struct {
-    signature: [4]u8,
-    compressed_length: u32,
-    uncompressed_length: u32,
-    reserved: [4]u8,
-    // payload: []u8,
+    header: struct {
+        signature: [4]u8,
+        compressed_length: u32,
+        uncompressed_length: u32,
+        reserved: [4]u8,
+    },
+
+    payload: []u8,
+
+    pub fn deinit(self: *const Chunk, allocator: std.mem.Allocator) void {
+        allocator.free(self.payload);
+    }
+
+    fn hexdump_payload(self: *const Chunk) void {
+        for (self.payload, 0..) |byte, i| {
+            std.debug.print("0x{X:02} ", .{ byte });
+
+            if (i % 16 == 0) {
+                std.debug.print("\n", .{});
+            }
+        }
+        std.debug.print("\n", .{});
+    }
 
     pub fn dump(self: *const Chunk) void {
         std.debug.print("\n", .{});
         std.debug.print("[INFO] First chunk size: compressed_length {d} bytes - uncompressed_length {d} bytes\n", .{
-            self.compressed_length,
-            self.uncompressed_length,
+            self.header.compressed_length,
+            self.header.uncompressed_length,
         });
     }
 };
@@ -47,14 +65,24 @@ pub const ChunkIter = struct {
     }
 
     pub fn next(self: *ChunkIter) !?Chunk {
-        const chunk_buf = try self.file_reader.interface.readAlloc(self.allocator, @sizeOf(Chunk));
-        defer self.allocator.free(chunk_buf);
+        const chunk_header_size = 16;
+        const chunk_header_buf = try self.file_reader.interface.readAlloc(self.allocator, chunk_header_size);
+        defer self.allocator.free(chunk_header_buf);
+
+        const compressed_length = std.mem.readInt(u32, chunk_header_buf[4..8], .little);
+        const uncompressed_length = std.mem.readInt(u32, chunk_header_buf[8..12], .little);
+
+        const payload_length = if (compressed_length == 0) uncompressed_length else compressed_length;
+        const payload_buf = try self.file_reader.interface.readAlloc(self.allocator, payload_length);
 
         return .{
-            .signature = chunk_buf.ptr[0..4].*,
-            .compressed_length = std.mem.readInt(u32, chunk_buf[4..8], .little),
-            .uncompressed_length = std.mem.readInt(u32, chunk_buf[8..12], .little),
-            .reserved = chunk_buf[12..16].*,
+            .header = .{
+                .signature = chunk_header_buf.ptr[0..4].*,
+                .compressed_length = compressed_length,
+                .uncompressed_length = uncompressed_length,
+                .reserved = chunk_header_buf[12..16].*,
+            },
+            .payload = payload_buf,
         };
     }
 };
@@ -125,6 +153,7 @@ pub const RbxlReader = struct {
         var chunk_it = ChunkIter.init(self.file_reader, self.allocator);
         if (try chunk_it.next()) |chunk| {
             chunk.dump();
+            defer chunk.deinit(self.allocator);
         }
     }
 };
