@@ -1,4 +1,5 @@
 const std = @import("std");
+const lz4 = @import("lz4");
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -44,10 +45,7 @@ pub const Chunk = struct {
     },
 
     payload: []u8,
-
-    pub fn deinit(self: *const Chunk, allocator: std.mem.Allocator) void {
-        allocator.free(self.payload);
-    }
+    decompressed_payload: []u8 = undefined,
 
     fn sig_to_str(signature: ChunkSignature) []const u8 {
         return switch (signature) {
@@ -69,6 +67,22 @@ pub const Chunk = struct {
             }
         }
         std.debug.print("\n", .{});
+    }
+
+    pub fn decompress(self: *Chunk, allocator: std.mem.Allocator) !void {
+        // todo: this error
+        self.decompressed_payload = lz4.decompress(allocator, self.payload) catch |err| {
+            std.debug.print("########### {s} ###############\n", .{ @errorName(err) });
+            return err;
+        };
+    }
+
+    pub fn deinit_raw_pl(self: *const Chunk, allocator: std.mem.Allocator) void {
+        allocator.free(self.payload);
+    }
+
+    pub fn deinit_decompressed_pl(self: *Chunk, allocator: std.mem.Allocator) void {
+        allocator.free(self.decompressed_payload);
     }
 
     pub fn dump(self: *const Chunk) void {
@@ -208,8 +222,16 @@ pub const RbxlReader = struct {
 
         var chunk_it = ChunkIter.init(self.file_reader, self.allocator);
         while (try chunk_it.next()) |chunk| {
+            defer chunk.deinit_raw_pl(self.allocator);
+
             chunk.dump();
-            defer chunk.deinit(self.allocator);
+
+            if (chunk.header.compressed_length != 0) {
+                var decompressed_chunk = chunk;
+
+                try decompressed_chunk.decompress(self.allocator);
+                defer decompressed_chunk.deinit_decompressed_pl(self.allocator);
+            }
 
             if (chunk.type == ChunkSignature.END) {
                 break;
