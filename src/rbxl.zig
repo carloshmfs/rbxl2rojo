@@ -1,5 +1,5 @@
 const std = @import("std");
-const lz4 = @import("lz4");
+const zstd = @import("zstd");
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -32,6 +32,7 @@ pub const RbxlError = error {
     InvalidSignature,
     InvalidVersion,
     UnknownChunkSignature,
+    UnknownChunkCompression,
 };
 
 pub const Chunk = struct {
@@ -70,11 +71,14 @@ pub const Chunk = struct {
     }
 
     pub fn decompress(self: *Chunk, allocator: std.mem.Allocator) !void {
-        // todo: this error
-        self.decompressed_payload = lz4.decompress(allocator, self.payload) catch |err| {
-            std.debug.print("########### {s} ###############\n", .{ @errorName(err) });
-            return err;
-        };
+        const zstd_signature = [_]u8 { 0x28, 0xB5, 0x2F, 0xFD, };
+        if (! std.mem.eql(u8, self.payload[0..4], &zstd_signature)) {
+            return RbxlError.UnknownChunkCompression;
+        }
+
+        std.debug.print("[INFO] decompressing chunk {s}\n", .{ sig_to_str(self.type) });
+        self.decompressed_payload = try zstd.decompress(allocator, self.payload);
+        std.debug.print("[INFO] decompressed {d} bytes for chunk {s}\n", .{ self.decompressed_payload.len, sig_to_str(self.type) });
     }
 
     pub fn deinit_raw_pl(self: *const Chunk, allocator: std.mem.Allocator) void {

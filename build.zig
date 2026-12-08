@@ -13,11 +13,11 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    const lz4_dep = b.dependency("lz4", .{
+    const zstd_dep = b.dependency("zstd", .{
         .target = target,
         .optimize = optimize,
     });
-    exe.root_module.addImport("lz4", lz4_dep.module("lz4"));
+    exe.root_module.addImport("zstd", zstd_dep.module("zstd"));
 
     b.installArtifact(exe);
 
