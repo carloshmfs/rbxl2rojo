@@ -96,19 +96,29 @@ pub const ChunkIter = struct {
 
         if (std.mem.eql(u8, &signature, &meta_sig)) {
             return ChunkSignature.META;
-        } else if (std.mem.eql(u8, &signature, &ssr_sig)) {
-            return ChunkSignature.SSTR;
-        } else if (std.mem.eql(u8, &signature, &inst_sig)) {
-            return ChunkSignature.INST;
-        } else if (std.mem.eql(u8, &signature, &prop_sig)) {
-            return ChunkSignature.PROP;
-        } else if (std.mem.eql(u8, &signature, &prnt_sig)) {
-            return ChunkSignature.PRNT;
-        } else if (std.mem.eql(u8, &signature, &end_sig)) {
-            return ChunkSignature.END;
-        } else {
-           return ChunkError.UnknownSignature;
         }
+
+        if (std.mem.eql(u8, &signature, &ssr_sig)) {
+            return ChunkSignature.SSTR;
+        }
+
+        if (std.mem.eql(u8, &signature, &inst_sig)) {
+            return ChunkSignature.INST;
+        }
+
+        if (std.mem.eql(u8, &signature, &prop_sig)) {
+            return ChunkSignature.PROP;
+        }
+
+        if (std.mem.eql(u8, &signature, &prnt_sig)) {
+            return ChunkSignature.PRNT;
+        }
+
+        if (std.mem.eql(u8, &signature, &end_sig)) {
+            return ChunkSignature.END;
+        }
+
+        return ChunkError.UnknownSignature;
     }
 
     pub fn init(file_reader: *std.Io.File.Reader, allocator: std.mem.Allocator) ChunkIter {
