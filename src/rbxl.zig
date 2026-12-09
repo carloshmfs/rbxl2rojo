@@ -1,9 +1,11 @@
 const std = @import("std");
 const chunk = @import("chunk.zig");
+const value_types = @import("value.zig");
 
 const Chunk = chunk.Chunk;
 const ChunkIter = chunk.ChunkIter;
 const ChunkSignature = chunk.ChunkSignature;
+const SSRPayload = value_types.SSRPayload;
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -97,6 +99,11 @@ pub const RbxlReader = struct {
 
                 try decompressed_value.decompress(self.allocator);
                 defer decompressed_value.deinit_decompressed_pl(self.allocator);
+
+                if (decompressed_value.type == ChunkSignature.SSTR) {
+                    const ssr_pl = SSRPayload.mount_from_raw_pl(decompressed_value.decompressed_payload);
+                    _ = ssr_pl;
+                }
             }
 
             if (value.type == ChunkSignature.END) {
