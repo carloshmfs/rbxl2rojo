@@ -6,6 +6,7 @@ const Chunk = chunk.Chunk;
 const ChunkIter = chunk.ChunkIter;
 const ChunkSignature = chunk.ChunkSignature;
 const SSRPayload = value_types.SSRPayload;
+const SSRPayloadIter = value_types.SSRPayloadIter;
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -101,8 +102,10 @@ pub const RbxlReader = struct {
                 defer decompressed_value.deinit_decompressed_pl(self.allocator);
 
                 if (decompressed_value.type == ChunkSignature.SSTR) {
-                    const ssr_pl = SSRPayload.mount_from_raw_pl(decompressed_value.decompressed_payload);
-                    _ = ssr_pl;
+                    const sstr_it = SSRPayloadIter.init(decompressed_value.decompressed_payload, self.allocator);
+                    while (try sstr_it.next()) |sstr_value| {
+                        defer sstr_value.deinit(self.allocator);
+                    }
                 }
             }
 
