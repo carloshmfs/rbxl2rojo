@@ -136,6 +136,10 @@ pub const ChunkIter = struct {
         const signature = header_buf.ptr[0..4].*;
         const chunk_type = try get_type(signature);
 
+        if (chunk_type == ChunkSignature.END) {
+            return null;
+        }
+
         const compressed_length = std.mem.readInt(u32, header_buf[4..8], .little);
         const uncompressed_length = std.mem.readInt(u32, header_buf[8..12], .little);
 

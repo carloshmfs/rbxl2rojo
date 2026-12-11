@@ -1,12 +1,12 @@
 const std = @import("std");
 const chunk = @import("chunk.zig");
-const value_types = @import("value.zig");
+const sstr = @import("sstr.zig");
 
 const Chunk = chunk.Chunk;
 const ChunkIter = chunk.ChunkIter;
 const ChunkSignature = chunk.ChunkSignature;
-const SSRPayload = value_types.SSRPayload;
-const SSRPayloadIter = value_types.SSRPayloadIter;
+const SSTRReader = sstr.SSTRReader;
+const SSTRValueIter = sstr.SSTRValueIter;
 
 const rbxl_signature = [_]u8 {
     '<', 'r', 'o', 'b', 'l', 'o', 'x', '!',
@@ -90,28 +90,35 @@ pub const RbxlReader = struct {
         });
 
         var chunk_it = ChunkIter.init(self.file_reader, self.allocator);
-        while (try chunk_it.next()) |value| {
-            defer value.deinit_raw_pl(self.allocator);
+        while (try chunk_it.next()) |chunk_value| {
+            defer chunk_value.deinit_raw_pl(self.allocator);
 
-            value.dump();
+            chunk_value.dump();
 
-            if (value.header.compressed_length != 0) {
-                var decompressed_value = value;
-
-                try decompressed_value.decompress(self.allocator);
-                defer decompressed_value.deinit_decompressed_pl(self.allocator);
-
-                if (decompressed_value.type == ChunkSignature.SSTR) {
-                    const sstr_it = SSRPayloadIter.init(decompressed_value.decompressed_payload, self.allocator);
-                    while (try sstr_it.next()) |sstr_value| {
-                        defer sstr_value.deinit(self.allocator);
-                    }
-                }
+            if (chunk_value.header.compressed_length != 0) {
+                try handle_compressed_payload(self, &chunk_value);
             }
+        }
+    }
 
-            if (value.type == ChunkSignature.END) {
-                break;
-            }
+    fn handle_compressed_payload(self: *RbxlReader, chunk_value: *const Chunk) !void {
+        var mutable_chunk = chunk_value.*;
+
+        try mutable_chunk.decompress(self.allocator);
+        defer mutable_chunk.deinit_decompressed_pl(self.allocator);
+
+        if (mutable_chunk.type == ChunkSignature.SSTR) {
+            try parse_sstr(self, mutable_chunk.decompressed_payload);
+        }
+    }
+
+    fn parse_sstr(self: *RbxlReader, payload: []const u8) !void {
+        const sstr_r = SSTRReader.init(payload);
+        const sstr_it = SSTRValueIter.init(&sstr_r, self.allocator);
+
+        while (try sstr_it.next()) |sstr_val| {
+            defer sstr_val.deinit(self.allocator);
+            sstr_val.dump();
         }
     }
 };
