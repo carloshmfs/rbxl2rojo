@@ -36,7 +36,7 @@ pub const Chunk = struct {
         return switch (signature) {
             ChunkSignature.META => "Metadata",
             ChunkSignature.SSTR => "SharedStrings",
-            ChunkSignature.INST => "Istances",
+            ChunkSignature.INST => "Instances",
             ChunkSignature.PROP => "Properties",
             ChunkSignature.PRNT => "Parent",
             ChunkSignature.END => "End",
